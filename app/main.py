@@ -29,8 +29,42 @@ client = OpenAI(
 # Create FastAPI application
 app = FastAPI(title="AI Knowledge Assistant")
 
+# Define incoming request
+class ChatRequest(BaseModel):
+    message: str
+
+# Define API response
+class ChatResponse(BaseModel):
+    answer: str
+    input_tokens: int
+    output_tokens: int
+
 @app.get("/home")
 def health_check():
     return {
         "message": "App is running!"
     }
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest):
+    try:
+        response = client.responses.create(
+            model=deployment_name,
+            instructions=(
+                "You are a helpful AI assistant. "
+                "Answer clearly using simple English."
+            ),
+            input=request.message
+        )
+
+        return ChatResponse(
+            answer=response.output_text,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens
+        )
+    
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unable to generate an answer: {str(error)}"
+        )
