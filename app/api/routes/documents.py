@@ -1,11 +1,7 @@
-
-from io import BytesIO
-
 from fastapi import APIRouter, UploadFile, File, HTTPException
-from pypdf import PdfReader
-from docx import Document
 
 from app.schemas.document import DocumentResponse
+from app.services.document_service import extract_document_text
 from app.services.chunking import chunk_text
 
 router = APIRouter()
@@ -25,37 +21,16 @@ async def upload_document(file: UploadFile = File(...)):
                 detail="Uploaded file is empty."
             )
 
-        if file_extension == "pdf":
+        
 
-            pdf_reader = PdfReader(BytesIO(file_content))
-
-            extracted_text = "\n".join(
-                page.extract_text() or ""
-                for page in pdf_reader.pages
-            )
-
-            total_pages = len(pdf_reader.pages)
-            file_type = "pdf"
-
-        elif file_extension == "docx":
-
-            document = Document(BytesIO(file_content))
-
-            extracted_text = "\n".join(
-                paragraph.text
-                for paragraph in document.paragraphs
-            )
-
-            total_pages = None
-            file_type = "docx"
-
-        else:
-            raise HTTPException(
-                status_code=400,
-                detail="Only PDF and DOCX files are supported."
-            )
+        extracted_text, total_pages = extract_document_text(
+            file_content,
+            file_extension
+        )
 
         chunks = chunk_text(extracted_text)
+
+        file_type = file_extension
 
         return DocumentResponse(
             filename=filename,
