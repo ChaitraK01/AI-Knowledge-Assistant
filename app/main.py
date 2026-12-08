@@ -1,6 +1,9 @@
 import os
-from fastapi import FastAPI, HTTPException
-from typing import Literal
+from io import BytesIO
+from fastapi import FastAPI, HTTPException, UploadFile, File
+from typing import Literal, Optional
+from pypdf import PdfReader
+from docx import Document
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -34,20 +37,69 @@ app = FastAPI(title="AI Knowledge Assistant")
 class ChatRequest(BaseModel):
     message: str
 
-# Define API response
-class ChatResponse(BaseModel):
-    answer: StructuredAnswer
-    input_tokens: int
-    output_tokens: int
-
+# Define answer structure
 class StructuredAnswer(BaseModel):
     summary: str
     explanation: str
     key_points: list[str]
     difficulty: Literal["beginner", "intermediate", "advanced"]
 
+# Define API response
+class ChatResponse(BaseModel):
+    answer: StructuredAnswer
+    input_tokens: int
+    output_tokens: int
+
+class ExtractedPage(BaseModel):
+    page_number: int
+    text: str
+
+
+class DocumentExtractionResponse(BaseModel):
+    filename: str
+    file_type: str
+    page_count: Optional[int]
+    character_count: int
+    extracted_text: str
+    pages: list[ExtractedPage]
+
+def extract_pdf(file_content: bytes):
+    pdf = PdfReader(BytesIO(file_content))
+
+    pages = []
+
+    for index, page in enumerate(pdf.pages):
+        page_text = page.extract_text() or ""
+
+        pages.append(
+            ExtractedPage(
+                page_number=index + 1,
+                text=page_text
+            )
+        )
+
+    extracted_text = "\n".join(
+        page.text for page in pages
+    )
+
+    return extracted_text, len(pdf.pages), pages
+
+
+def extract_docx(file_content: bytes):
+    document = Document(BytesIO(file_content))
+
+    paragraphs = [
+        paragraph.text
+        for paragraph in document.paragraphs
+        if paragraph.text.strip()
+    ]
+
+    extracted_text = "\n".join(paragraphs)
+
+    return extracted_text
+
 # Health check
-@app.get("/home")
+@app.get("/health")
 def health_check():
     return {
         "message": "App is running!"
@@ -82,4 +134,73 @@ def chat(request: ChatRequest):
         raise HTTPException(
             status_code=500,
             detail=f"Unable to generate an answer: {str(error)}"
+        )
+
+@app.post(
+    "/documents/upload",
+    response_model=DocumentExtractionResponse
+)
+async def upload_document(file: UploadFile = File(...)):
+
+    filename = file.filename or "uploaded-file"
+    file_extension = os.path.splitext(filename)[1].lower()
+
+    # Allow only PDF and DOCX
+    if file_extension not in [".pdf", ".docx"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF and DOCX files are supported."
+        )
+
+    # Read uploaded file
+    file_content = await file.read()
+
+    # Limit file size to 10 MB
+    if len(file_content) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail="File size must not exceed 10 MB."
+        )
+
+    if not file_content:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is empty."
+        )
+
+    try:
+        if file_extension == ".pdf":
+            extracted_text, page_count, pages = extract_pdf(
+                file_content
+            )
+            file_type = "pdf"
+
+        else:
+            extracted_text = extract_docx(file_content)
+            page_count = None
+            pages = []
+            file_type = "docx"
+
+        if not extracted_text.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="No readable text found in the document."
+            )
+
+        return DocumentExtractionResponse(
+            filename=filename,
+            file_type=file_type,
+            page_count=page_count,
+            character_count=len(extracted_text),
+            extracted_text=extracted_text,
+            pages=pages
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unable to read document: {str(error)}"
         )
