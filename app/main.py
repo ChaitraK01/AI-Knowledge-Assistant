@@ -62,6 +62,8 @@ class DocumentExtractionResponse(BaseModel):
     character_count: int
     extracted_text: str
     pages: list[ExtractedPage]
+    chunks: list[str]
+    chunk_count: int
 
 def extract_pdf(file_content: bytes):
     pdf = PdfReader(BytesIO(file_content))
@@ -136,6 +138,45 @@ def chat(request: ChatRequest):
             detail=f"Unable to generate an answer: {str(error)}"
         )
 
+def chunk_text(
+    text: str,
+    chunk_size: int = 500,
+    chunk_overlap: int = 100
+) -> list[str]:
+
+    if chunk_overlap >= chunk_size:
+        raise ValueError("Chunk overlap must be smaller than chunk size.")
+
+    # Normalize whitespace
+    text = " ".join(text.split())
+
+    chunks = []
+    start = 0
+
+    while start < len(text):
+
+        end = min(start + chunk_size, len(text))
+
+        # Try to avoid splitting a word
+        if end < len(text):
+            boundary = text.rfind(" ", start, end)
+
+            if boundary > start:
+                end = boundary
+
+        chunk = text[start:end].strip()
+
+        if chunk:
+            chunks.append(chunk)
+
+        if end == len(text):
+            break
+
+        # Move forward, keeping some text from the previous chunk
+        start = end - chunk_overlap
+
+    return chunks
+
 @app.post(
     "/documents/upload",
     response_model=DocumentExtractionResponse
@@ -187,13 +228,17 @@ async def upload_document(file: UploadFile = File(...)):
                 detail="No readable text found in the document."
             )
 
+        chunks = chunk_text(extracted_text)
+
         return DocumentExtractionResponse(
             filename=filename,
             file_type=file_type,
             page_count=page_count,
             character_count=len(extracted_text),
             extracted_text=extracted_text,
-            pages=pages
+            pages=pages,
+            chunks=chunks,
+            chunk_count=len(chunks)
         )
 
     except HTTPException:
