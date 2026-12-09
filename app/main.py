@@ -1,7 +1,7 @@
 
 from fastapi import FastAPI
 
-from app.api.routes import chat, documents
+from app.api.routes import chat, documents, embeddings
 
 app = FastAPI(title="AI Knowledge Assistant")
 
@@ -11,3 +11,4 @@ def health_check():
 
 app.include_router(chat.router)
 app.include_router(documents.router)
+app.include_router(embeddings.router)
