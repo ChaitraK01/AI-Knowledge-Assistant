@@ -8,3 +8,4 @@ class DocumentResponse(BaseModel):
     extracted_text: str
     chunks: list[str]
     chunk_count: int
+    embeddings: list[list[float]]
