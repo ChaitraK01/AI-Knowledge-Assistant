@@ -2,6 +2,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 
 from app.schemas.document import DocumentResponse
 from app.services.document_service import extract_document_text
+from app.services.embedding_service import generate_chunk_embeddings
 from app.services.chunking import chunk_text
 
 router = APIRouter()
@@ -29,6 +30,7 @@ async def upload_document(file: UploadFile = File(...)):
         )
 
         chunks = chunk_text(extracted_text)
+        embeddings = generate_chunk_embeddings(chunks)
 
         file_type = file_extension
 
@@ -38,7 +40,8 @@ async def upload_document(file: UploadFile = File(...)):
             total_pages=total_pages,
             extracted_text=extracted_text,
             chunks=chunks,
-            chunk_count=len(chunks)
+            chunk_count=len(chunks),
+            embeddings=embeddings
         )
 
     except HTTPException:

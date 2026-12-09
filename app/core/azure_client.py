@@ -11,9 +11,15 @@ load_dotenv()
 
 endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
 deployment_name = os.getenv("AZURE_OPENAI_DEPLOYMENT")
+embedding_deployment_name = os.getenv(
+    "AZURE_OPENAI_EMBEDDING_DEPLOYMENT"
+)
 
 if not endpoint or not deployment_name:
     raise ValueError("Azure configuration is missing.")
+
+if not embedding_deployment_name:
+    raise ValueError("Embedding deployment is missing.")
 
 credential = DefaultAzureCredential()
 
