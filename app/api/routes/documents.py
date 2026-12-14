@@ -22,14 +22,15 @@ async def upload_document(file: UploadFile = File(...)):
                 detail="Uploaded file is empty."
             )
 
-        
-
         extracted_text, total_pages = extract_document_text(
             file_content,
             file_extension
         )
 
+        # convert extracted text into meaningful chunks
         chunks = chunk_text(extracted_text)
+
+        # convert chunks into embeddings
         embeddings = generate_chunk_embeddings(chunks)
 
         file_type = file_extension
