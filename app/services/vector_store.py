@@ -74,3 +74,63 @@ def save_document_chunks(
         """, records)
 
     return len(records)
+
+# Get all the document chunks
+def get_all_document_chunks():
+    initialize_vector_store()
+
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.row_factory = sqlite3.Row
+
+        rows = connection.execute("""
+            SELECT
+                id,
+                document_id,
+                filename,
+                chunk_index,
+                chunk_text,
+                embedding
+            FROM document_chunks
+        """).fetchall()
+
+    chunks = []
+
+    for row in rows:
+        chunks.append({
+            "id": row["id"],
+            "document_id": row["document_id"],
+            "filename": row["filename"],
+            "chunk_index": row["chunk_index"],
+            "chunk_text": row["chunk_text"],
+            "embedding": json.loads(row["embedding"])
+        })
+
+    return chunks
+
+def search_similar_chunks(
+    query_embedding: list[float],
+    top_k: int = 3
+):
+    chunks = get_all_document_chunks()
+
+    results = []
+
+    for chunk in chunks:
+        score = cosine_similarity(
+            query_embedding,
+            chunk["embedding"]
+        )
+
+        results.append({
+            "chunk_text": chunk["chunk_text"],
+            "filename": chunk["filename"],
+            "chunk_index": chunk["chunk_index"],
+            "similarity_score": score
+        })
+
+    results.sort(
+        key=lambda item: item["similarity_score"],
+        reverse=True
+    )
+
+    return results[:top_k]
