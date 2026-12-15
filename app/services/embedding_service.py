@@ -13,7 +13,7 @@ def generate_embedding(text: str) -> list[float]:
 
     return response.data[0].embedding
 
-def generate_chunk_embeddings(chunks: list[str]) -> list[float]:
+def generate_chunk_embeddings(chunks: list[str]) -> list[list[float]]:
 
     if not chunks:
         return []

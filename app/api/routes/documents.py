@@ -1,8 +1,9 @@
+from uuid import uuid4
 from fastapi import APIRouter, UploadFile, File, HTTPException
-
 from app.schemas.document import DocumentResponse
 from app.services.document_service import extract_document_text
 from app.services.embedding_service import generate_chunk_embeddings
+from app.services.vector_store import save_document_chunks
 from app.services.chunking import chunk_text
 
 router = APIRouter()
@@ -33,15 +34,26 @@ async def upload_document(file: UploadFile = File(...)):
         # convert chunks into embeddings
         embeddings = generate_chunk_embeddings(chunks)
 
+        document_id = str(uuid4())
+
+        stored_chunks = save_document_chunks(
+            document_id=document_id,
+            filename=filename,
+            chunks=chunks,
+            embeddings=embeddings
+        )
+
         file_type = file_extension
 
         return DocumentResponse(
+            document_id=document_id,
             filename=filename,
             file_type=file_type,
             total_pages=total_pages,
             extracted_text=extracted_text,
             chunks=chunks,
             chunk_count=len(chunks),
+            stored_chunks=stored_chunks,
             embeddings=embeddings
         )
 
