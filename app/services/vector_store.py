@@ -109,7 +109,8 @@ def get_all_document_chunks():
 
 def search_similar_chunks(
     query_embedding: list[float],
-    top_k: int = 3
+    top_k: int = 3,
+    similarity_threshold: float = 0.30
 ):
     chunks = get_all_document_chunks()
 
@@ -133,4 +134,9 @@ def search_similar_chunks(
         reverse=True
     )
 
-    return results[:top_k]
+    filtered_results = [
+    item for item in results
+    if item["similarity_score"] >= similarity_threshold
+]
+
+    return filtered_results[:top_k]
